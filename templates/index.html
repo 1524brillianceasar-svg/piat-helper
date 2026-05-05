@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RVL Piat Helper</title>
+    <style>
+        :root { --glow: #ff0000; --bg: #0a0a0a; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: #fff; text-align: center; margin: 0; padding: 20px; }
+        h1 { text-transform: uppercase; letter-spacing: 2px; color: var(--glow); text-shadow: 0 0 10px var(--glow); }
+        .suit-btn { width: 90%; max-width: 400px; padding: 15px; margin: 10px auto; display: block; border: 1px solid var(--glow); 
+                    background: linear-gradient(45deg, #1a1a1a, #000); color: white; font-size: 1.2rem; border-radius: 8px; cursor: pointer; }
+        .suit-btn:hover { box-shadow: 0 0 15px var(--glow); }
+        #modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+                 background: #111; border: 2px solid var(--glow); padding: 20px; border-radius: 12px; z-index: 100; width: 85%; max-width: 350px; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .rank-btn { padding: 12px; background: #222; color: #fff; border: 1px solid #444; border-radius: 5px; }
+        .rank-btn.selected { background: var(--glow); box-shadow: 0 0 10px var(--glow); }
+        #solve-btn { background: var(--glow); width: 90%; max-width: 400px; padding: 18px; border: none; color: #fff; 
+                     font-weight: bold; margin-top: 20px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; }
+        #results { margin-top: 30px; font-family: 'Courier New', monospace; background: #111; padding: 15px; border-radius: 8px; white-space: pre-line; border-left: 4px solid var(--glow); }
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 90; }
+    </style>
+</head>
+<body>
+    <h1>Piat Piat Helper</h1>
+    <p id="counter">Cards: 0/13</p>
+
+    <button class="suit-btn" onclick="openSuit('h')">❤️ HEARTS</button>
+    <button class="suit-btn" onclick="openSuit('d')">💎 DIAMONDS</button>
+    <button class="suit-btn" onclick="openSuit('c')">♣ CLUBS</button>
+    <button class="suit-btn" onclick="openSuit('s')">♠ SPADES</button>
+
+    <div class="overlay" id="overlay" onclick="closeModal()"></div>
+    <div id="modal">
+        <h3 id="modal-title">Select Numbers</h3>
+        <div class="grid" id="rank-grid"></div>
+        <button style="margin-top:20px; width:100%; padding:10px;" onclick="closeModal()">CLOSE</button>
+    </div>
+
+    <button id="solve-btn" onclick="solveHand()">SOLVE HAND</button>
+    <div id="results">Waiting for cards...</div>
+
+    <script>
+        let selected = [];
+        let currentSuit = '';
+        const ranks = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+
+        function openSuit(suit) {
+            currentSuit = suit;
+            document.getElementById('modal-title').innerText = "Suit: " + suit.toUpperCase();
+            const grid = document.getElementById('rank-grid');
+            grid.innerHTML = '';
+            ranks.forEach(r => {
+                const btn = document.createElement('button');
+                btn.className = 'rank-btn';
+                if (selected.find(c => c.rank === r && c.suit === suit)) btn.classList.add('selected');
+                btn.innerText = r;
+                btn.onclick = () => toggleCard(r, suit, btn);
+                grid.appendChild(btn);
+            });
+            document.getElementById('modal').style.display = 'block';
+            document.getElementById('overlay').style.display = 'block';
+        }
+
+        function toggleCard(r, s, btn) {
+            const idx = selected.findIndex(c => c.rank === r && c.suit === s);
+            if (idx > -1) {
+                selected.splice(idx, 1);
+                btn.classList.remove('selected');
+            } else if (selected.length < 13) {
+                selected.push({rank: r, suit: s});
+                btn.classList.add('selected');
+            }
+            document.getElementById('counter').innerText = `Cards: ${selected.length}/13`;
+        }
+
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+            document.getElementById('overlay').style.display = 'none';
+        }
+
+        async function solveHand() {
+            if (selected.length !== 13) return alert("Select exactly 13 cards, bossing!");
+            document.getElementById('results').innerText = "Analyzing combinations...";
+            const res = await fetch('/solve', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({cards: selected})
+            });
+            const data = await res.json();
+            if (data.error) {
+                document.getElementById('results').innerText = data.error;
+            } else {
+                document.getElementById('results').innerText = `TOP:   ${data.top.join(', ')}\nMID:   ${data.mid.join(', ')}\nBOT:   ${data.bot.join(', ')}`;
+            }
+        }
+    </script>
+</body>
+</html>
